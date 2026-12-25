@@ -12,7 +12,6 @@ typedef struct{
 } Self_Attention;
 
 
-
 typedef struct{
     int dim_num;
     int hidden_dim_num;
@@ -43,15 +42,6 @@ typedef struct{
 
 
 } Transformer_block;
-
-
-
-
-
-
-
-
-
 
 typedef struct{
     Matrix embedding_matrix;
