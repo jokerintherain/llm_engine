@@ -53,4 +53,12 @@ typedef struct{
 
 
 
+typedef struct{
+
+
+
+
+} Runtime_state;
+
+
 #endif

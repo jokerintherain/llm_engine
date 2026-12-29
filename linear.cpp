@@ -1,13 +1,14 @@
 #include <iostream>
+#include <cmath>
 #include "linear.h"
 
 void insert_matrix_index(Matrix* A, int row, int col, float value){
 
-    A->values[A->cols*(row-1) + (col-1)] = value;
+    A->values[A->cols*(row) + (col)] = value;
 
 }
 float read_matrix_index(Matrix* A, int row, int col){
-    return A->values[A->cols*(row-1) + (col-1) ];
+    return A->values[A->cols*(row) + (col) ];
 }
 
 
@@ -16,7 +17,7 @@ float dot_product(Vector v_1, Vector v_2){
 
     for(int i = 0; i < v_1.size; i++)
         result += v_1.values[i]*v_2.values[i];
-
+    return result;
 }
 
 
@@ -25,9 +26,9 @@ Vector transform_vector(Matrix* A, Vector* x){
 
 
 
-    for(int row = 1; row <= A->rows; row++){
-        for(int col = 1; col <= A->cols; col++){
-            result.values[row-1] += read_matrix_index(A,row,col)*x->values[col-1];
+    for(int row = 0; row <= A->rows; row++){
+        for(int col = 0; col <= A->cols; col++){
+            result.values[row] += read_matrix_index(A,row,col)*x->values[col];
 
 
         }
@@ -63,11 +64,11 @@ void mul_matrix(Matrix* A , Matrix* B, Matrix* C){
     C->cols = B->cols;
     C->values = (float*)malloc(sizeof(float)*C->rows*C->cols);
     float buff;
-    int col_result = 1;
-    for(int row = 1; i <= A->rows; row++){
+    int col_result = 0;
+    for(int row = 0; row <= A->rows; row++){
         buff = 0;
-        if(col_result > C->cols) col_result = 1;
-        for(int col = 1; i <= A->cols; col++){
+        if(col_result > C->cols) col_result = 0;
+        for(int col = 0; col <= A->cols; col++){
             buff += read_matrix_index(A,row,col)*read_matrix_index(B,col,row);
 
 
@@ -88,8 +89,8 @@ void matrix_transpose(Matrix* A, Matrix* B){
     B->cols = A->rows;
     B->values = (float*)malloc(sizeof(float)*A->cols*A->rows);
 
-    for(int row = 1; row <= A->rows; row++){
-        for(int col = 1; col <= A->cols; col++){
+    for(int row = 0; row <= A->rows; row++){
+        for(int col = 0; col <= A->cols; col++){
             insert_matrix_index(B,col,row,read_matrix_index(A,row,col));
 
 
@@ -103,10 +104,20 @@ void matrix_transpose(Matrix* A, Matrix* B){
 
 }
 
-Vector element_wise_mul(Vector v1, Vector v2){
-    for(int i = 0; i < v1.size;i++)
-        v1.values[i] *= v2.values[i];
-    return v1;
+
+
+
+Vector copy_vector(Vector v1){
+    Vector new_v = {(float*)malloc(sizeof(float)*v1.size),v1.size};
+
+
+    //copy the elements
+    for(int i = 0; i < v1.size; i++)
+        new_v.values[i] = v1.values[i];
+
+    return new_v;
+
+
 }
 
 
@@ -114,3 +125,42 @@ Vector element_wise_mul(Vector v1, Vector v2){
 
 
 
+
+Vector element_wise_mul(Vector v1, Vector v2){
+    for(int i = 0; i < v1.size;i++)
+        v1.values[i] *= v2.values[i];
+    return v1;
+}
+
+
+float magnitude_vector(Vector v1){
+    float magnitude = 0;
+    for(int i = 0; i < v1.size; i++)
+        magnitude += v1.values[i]*v1.values[i];
+
+    return std::sqrt(magnitude);
+
+
+}
+Vector access_row(Matrix* A, int row){
+    Vector v = {(float*)malloc(sizeof(float)*A->cols),A->cols};
+
+    for(int i = 0; i < v.size; i++)
+        v.values[i] = read_matrix_index(A,row,i);
+
+
+    return v;
+
+
+
+
+}
+float max_element(Vector v1){
+    float max = *v1.values;
+    for(int i = 0; i < v1.size;i++)
+        if(v1.values[i] > max) max = v1.values[i];
+    return max;
+
+
+
+}

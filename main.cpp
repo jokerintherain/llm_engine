@@ -183,6 +183,27 @@ int main(int argc, char* argv[]){
         std::cout << "Freqs sin: " << freq_sin_matrix_reads << " read successfully\n";
 
 
+
+
+
+
+
+        Vector activation_vector;
+        int token_id = 5;
+        activation_vector = access_row(&model_weights.embedding_matrix,token_id);
+
+
+        for(int i = 0; i < activation_vector.size;i++)
+            std::cout << activation_vector.values[i] << ",";
+
+
+
+
+
+        activation_vector = scale_vector(activation_vector,);
+
+
+
     }
 
 
