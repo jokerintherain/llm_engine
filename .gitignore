@@ -1,4 +1,8 @@
-.machine_learning.cpp.kate-swp
 main
-storties15M.bin
+inference
+*.o
+
+*.kate-swp
+
+stories15M.bin
 tokenizer.bin

@@ -21,14 +21,14 @@ float dot_product(Vector v_1, Vector v_2){
 }
 
 
-Vector transform_vector(Matrix* A, Vector* x){
-    Vector result = {(float*)malloc(sizeof(float) * x->size),x->size};
+Vector transform_vector(Matrix* A, Vector x){
+    Vector result = {(float*)malloc(sizeof(float) * x.size),x.size};
 
 
 
     for(int row = 0; row <= A->rows; row++){
         for(int col = 0; col <= A->cols; col++){
-            result.values[row] += read_matrix_index(A,row,col)*x->values[col];
+            result.values[row] += read_matrix_index(A,row,col)*x.values[col];
 
 
         }

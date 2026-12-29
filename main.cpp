@@ -1,8 +1,9 @@
 #include <iostream>
 #include <stdlib.h>
+#include <string>
 #include "linear.h"
 #include "llm.h"
-
+#include "machine_learning.h"
 
 
 
@@ -193,23 +194,62 @@ int main(int argc, char* argv[]){
         activation_vector = access_row(&model_weights.embedding_matrix,token_id);
 
 
-        for(int i = 0; i < activation_vector.size;i++)
-            std::cout << activation_vector.values[i] << ",";
 
 
 
+        //cast the matrix norm into a vector
+        Vector norm_vector = {
+            model_weights.transformer_block[0].attention_norm_matrix.values
+            ,model_data.dim_num
+
+        };
+
+        //attention norm
+        activation_vector = rms_norm(activation_vector,norm_vector);
 
 
-        activation_vector = scale_vector(activation_vector,);
+
+        Vector query_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.query_matrix,activation_vector);
+        Vector key_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.key_matrix,activation_vector);
+
+        Vector value_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.value_matrix,activation_vector);
 
 
+
+        for(int i = 0; i < activation_vector.size; i++){
+            std::cout << "query: " << query_vector.values[i] << "\n";
+            std::cout << "key: " << key_vector.values[i] << "\n";
+            std::cout << "value: " << value_vector.values[i] << "\n";
+
+        }
+
+        int token_pos = 2; // random
+        int heads_num = model_data.query_heads_num;
+        Vector rope_vector_query = rope(query_vector,&model_weights.freqs_sin_matrix,&model_weights.freqs_cos_matrix,token_pos,heads_num,model_data.dim_num/heads_num);
+
+        for(int i = 0; i < rope_vector_query.size;i++)
+            std::cout << "rope: " << rope_vector_query.values[i] << ", ";
+
+
+
+        //initalize tokernizer
+
+        Tokenizer tokenizer;
+        tokenizer.file_name = "tokenizer.bin";
+
+
+        tokenizer.initialize_tokenizer(&model_data,"tokenizer.bin");
+        for(int i = 259; i < 300; i++){
+
+            std::cout << "id: " << i << " score: " << tokenizer.scores[i] << " token length: " << tokenizer.lengths[i] << " token: " << tokenizer.tokens[i] << "\n";
+        }
+
+        std::cout << " ' t' has id of: " << tokenizer.vocab_look_up(" t") << "\n";
+        std::cout << " 'er' has id of: " << tokenizer.vocab_look_up("er") << "\n";
+        std::cout << " ' the' has id of: " << tokenizer.vocab_look_up(" the") << "\n";
+        std::cout << " 'ing' has id of: " << tokenizer.vocab_look_up("ing") << "\n";
 
     }
-
-
-
-
-
 
 
     return 0;
