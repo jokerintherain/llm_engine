@@ -1,7 +1,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <string>
-#include <ctime>
+#include <chrono>
 #include "linear.h"
 #include "llm.h"
 #include "machine_learning.h"
@@ -13,10 +13,7 @@
 
 
 int main(int argc, char* argv[]){
-    int time_stamps = 256;
-    double time[256];
-    double start;
-    double end;
+
 
 
     std::cout << argv[1] << "\n";
@@ -258,7 +255,7 @@ int main(int argc, char* argv[]){
 
         //loop through tokens
         for(int i = 0; i < token_count;i++){
-            start = time();
+            auto start = std::chrono::steady_clock::now();
             int head_size = model_data.dim_num / model_data.query_heads_num;
             //config variables
             int current_token = runtime_state.token_num;
@@ -531,6 +528,7 @@ int main(int argc, char* argv[]){
                     runtime_state.ffn_activation_residual.values[j];
 
                 }
+                free(runtime_state.activation_vector.values);
 
                 runtime_state.activation_vector = w2_vec; // save the final output vec
 
@@ -588,7 +586,7 @@ int main(int argc, char* argv[]){
             //aply softmax
             softmax_vector(logits_vec);
 
-            end = time();
+
 
             //simple greedy decoder for testing
             int next_token = 0;
@@ -604,6 +602,19 @@ int main(int argc, char* argv[]){
             //increment token num
 
             if(current_token == token_count - 1){
+                auto end = std::chrono::steady_clock::now();
+
+                double elapsed =
+                std::chrono::duration<double>(end - start).count();
+
+                std::cerr << "\nTime: " << elapsed * 1000
+                << " ms | Tokens/s: " << 1.0 / elapsed
+                << "\n";
+
+
+
+
+
                 if(next_token == 1 || next_token == 2 || model_data.context_size <= token_count) break;
 
                 token_ids[token_count] = next_token;
@@ -636,5 +647,7 @@ int main(int argc, char* argv[]){
 
     }
     }
+    std::cout << "\ncontext window is full " << "\n";
+    while(1);
     return 0;
 }
