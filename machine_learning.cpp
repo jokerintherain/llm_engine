@@ -16,7 +16,13 @@ Vector rms_norm(Vector v1, Vector v2){
     return v1;
 }
 
-
+void head_softmax_vector(Vector v1,int head, int head_size){
+    Vector small_v = {
+        v1.values[head * head_size], //vector start pointer
+        head_size // vector size
+    };
+    softmax_vector(small_v);
+}
 
 void softmax_vector(Vector v1){
     float sum = 0;

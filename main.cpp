@@ -189,46 +189,22 @@ int main(int argc, char* argv[]){
 
 
 
-        Vector activation_vector;
-        int token_id = 5;
-        activation_vector = access_row(&model_weights.embedding_matrix,token_id);
+
+
+
+        // intialize runtime_State
+
+        Runtime_state runtime_state;
+        runtime_state.initialize_runtime(&model_data);
 
 
 
 
 
-        //cast the matrix norm into a vector
-        Vector norm_vector = {
-            model_weights.transformer_block[0].attention_norm_matrix.values
-            ,model_data.dim_num
-
-        };
-
-        //attention norm
-        activation_vector = rms_norm(activation_vector,norm_vector);
 
 
 
-        Vector query_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.query_matrix,activation_vector);
-        Vector key_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.key_matrix,activation_vector);
 
-        Vector value_vector = transform_vector(&model_weights.transformer_block[0].multi_head_attention_matrix.value_matrix,activation_vector);
-
-
-
-        for(int i = 0; i < activation_vector.size; i++){
-            std::cout << "query: " << query_vector.values[i] << "\n";
-            std::cout << "key: " << key_vector.values[i] << "\n";
-            std::cout << "value: " << value_vector.values[i] << "\n";
-
-        }
-
-        int token_pos = 2; // random
-        int heads_num = model_data.query_heads_num;
-        Vector rope_vector_query = rope(query_vector,&model_weights.freqs_sin_matrix,&model_weights.freqs_cos_matrix,token_pos,heads_num,model_data.dim_num/heads_num);
-
-        for(int i = 0; i < rope_vector_query.size;i++)
-            std::cout << "rope: " << rope_vector_query.values[i] << ", ";
 
 
 
@@ -261,6 +237,188 @@ int main(int argc, char* argv[]){
 
         }
 
+
+
+        int head_size = model_data.dim_num / model_data.query_heads_num;
+
+
+
+
+        Vector norm_vector = {
+            model_weights.transformer_block[0].attention_norm_matrix.values
+            ,model_data.dim_num
+
+        };
+
+        runtime_state.activation_vector = access_row(&model_weights.embedding_matrix, token_ids[0]);
+        runtime_state.activation_vector = rms_norm(runtime_state.activation_vector,norm_vector);
+
+
+        Vector activation_vector = {
+            runtime_state.activation_vector.values,
+            runtime_state.activation_vector.size
+        };
+
+
+        Vector attention_vector = {
+            runtime_state.attention_vector.values,
+            runtime_state.attention_vector.size
+        };
+
+
+
+
+        Vector query_vector = transform_vector(&model_weights.transformer_block[0].query_matrix,activation_vector);
+        Vector key_vector = transform_vector(&model_weights.transformer_block[0].key_matrix,activation_vector);
+        Vector value_vector = transform_vector(&model_weights.transformer_block[0].value_matrix,activation_vector);
+        Vector rope_query = rope(query_vector,&model_weights.freqs_sin_matrix,&model_weights.freqs_cos_matrix,runtime_state.token_num,model_data.query_heads_num,head_size);
+        Vector rope_key = rope(key_vector,&model_weights.freqs_sin_matrix,&model_weights.freqs_cos_matrix,runtime_state.token_num,model_data.query_heads_num,head_size);
+
+
+        //push to kv cache
+        for(int i = 0; i < model_data.dim_num;i++){
+            runtime_state.key_cache[runtime_state.cached_tokens].values[i] = rope_key.values[i];
+            runtime_state.query_cache[runtime_state.cached_tokens].values[i] = rope_query.values[i];
+
+        }
+
+
+
+        // declare some buffers
+        Vector query_head = {
+            (float*)malloc(head_size * sizeof(float)),
+            head_size
+        };
+        Vector cached_key = {
+            (float*)malloc(head_size * sizeof(float)),
+            head_size
+
+        };
+
+        // make a softmax vector pointg to the attention score array
+        Vector soft_max_attention_vector = {
+            runtime_state.attention_scores,
+            runtime_state.token_num + 1
+
+
+        };
+
+
+        Vector cached_value = {
+            (float*)malloc(head_size * sizeof(float)),
+            head_size
+
+
+        };
+
+        Vector attention_output = {
+            (float*)malloc(head_size * sizeof(float)),
+            head_size
+
+        };
+
+
+        //attention block processing
+        for(int head = 0; head < model_data.query_heads_num; head++){
+
+            //update the query head
+
+            for(int i = 0; i < head_size;i++){
+
+                query_head.values[i] = rope_query.values[head * head_size + i];
+
+            }
+
+
+
+
+
+
+
+            //extracting cached key
+            //select token
+            for(int token_pos = 0; token_pos <= runtime_state.token_num; token_pos++){
+
+
+                //populate the cache vector buff
+                for(int i = 0; i < head_size; i++){
+                    int index = model_data.dim_num * token_pos + head * head_size + i;
+
+
+                    cached_key.values[i] = runtime_state.key_cache[0].values[index];
+
+
+                }
+
+                // calcualte attention scores
+
+                float attention_score = dot_product(query_head,cached_key) / std::sqrt(head_size);
+
+
+                // populate the softmax vector, updates attention scores concurrently
+                soft_max_attention_vector.values[token_pos] = attention_score;
+
+
+
+            }
+
+            //apply softmax
+
+
+            softmax_vector(soft_max_attention_vector);
+
+
+            //cacluate weighted sum
+
+
+
+
+            // first must reset the output attention
+            for(int i = 0; i < head_size; i++)
+                attention_output.values[i] = 0.0f;
+
+
+
+            for(int token_pos = 0; token_pos <= runtime_state.token_num; token_pos++){
+                //populate the cached value vector
+                for(int i = 0; i < head_size; i++){
+                    int index = token_pos * model_data.dim_num + head * head_size + i;
+                    cached_value.values[i] = runtime_State.value_cache[0].values[index];
+
+
+
+                }
+
+                //scale the vectors
+                float attention_scaler = runtime_state.attention_scores[token_pos];
+                cached_value = scale_vector(cached_value,attention_scaler);
+                runtime_state.
+                attention_output = add_vectors(attention_output,cached_value);
+
+
+
+
+            }
+
+            // save the results to runtime attention output
+
+            for(int i = 0; i < head_size; i++){
+                int index = head * head_size + i;
+
+                runtime_state.attention_output_vector.values[index] = attention_output.values[i];
+
+
+
+            }
+
+
+
+
+
+        }
+
+
+    }
 
     return 0;
 }

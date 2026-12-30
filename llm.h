@@ -66,7 +66,44 @@ typedef struct{
 typedef struct{
     int token_num;
 
-    Matrix embedded_vectors;
+    Vector activation_vector;
+
+    Vector attention_output_vector;
+
+    int cached_tokens;
+    Matrix key_cache[6];
+    Matrix value_cache[6];
+
+
+    float* attention_scores;
+
+
+    void initialize_runtime(Model param* model_data){
+
+        token_num = 0;
+        activation_vector = {(float*)malloc(sizeof(float)*model_data->dim_num),model_data->dim_num};
+
+
+        attention_vector = {(float*)calloc(model_data->dim_num,sizeof(float),model_data->dim_num};
+
+        cached_tokens = 0;
+
+        for(int i = 0; i < 6; i++){
+            key_cache[i] = {(float*)malloc(sizeof(float)*model_data->dim_num*model_data->context_size),model_data->context_size,model_data->dim_num};
+
+
+        }
+
+        for(int i = 0; i < 6; i++){
+            value_cache[i] = {(float*)malloc(sizeof(float)*model_data->dim_num*model_data->context_size),model_data->context_size,model_data->dim_num};
+
+        }
+
+        attention_scores = (float*)malloc(sizeof(float)*model_data->context_size);
+
+    }
+
+
 
 
 
