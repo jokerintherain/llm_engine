@@ -1,6 +1,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <string>
+#include <ctime>
 #include "linear.h"
 #include "llm.h"
 #include "machine_learning.h"
@@ -12,6 +13,12 @@
 
 
 int main(int argc, char* argv[]){
+    int time_stamps = 256;
+    double time[256];
+    double start;
+    double end;
+
+
     std::cout << argv[1] << "\n";
     FILE* file_ptr = fopen(argv[1],"rb");
     Model_specifications model_data;
@@ -227,25 +234,21 @@ int main(int argc, char* argv[]){
 
 
 
-
+        const char* prompt = "Once upon a time";
         int token_count;
-        int* token_ids = tokenizer.tokenization("hello, world!",13,&token_count);
-        std::cout << "Token count is: " << token_count << "\n";
-        for(int i = 0; i < token_count; i++)
-            std::cout << "token: " << tokenizer.tokens[token_ids[i]] << " id: " << token_ids[i] << "\n";
-
-
-        }
+        int* token_ids = tokenizer.tokenization(prompt,strlen(prompt),&token_count,model_data.context_size);
 
 
 
-        int head_size = model_data.dim_num / model_data.query_heads_num;
 
 
 
-        //embedding part
-        runtime_state.activation_vector = access_row(&model_weights.embedding_matrix, token_ids[current_token]);
-        runtime_state.activation_vector_residual = access_row(&model_weights.embedding_matrix, token_ids[current_token]); // save activation vector for residual
+
+
+
+
+
+
 
 
 
@@ -255,10 +258,35 @@ int main(int argc, char* argv[]){
 
         //loop through tokens
         for(int i = 0; i < token_count;i++){
+            start = time();
+            int head_size = model_data.dim_num / model_data.query_heads_num;
+            //config variables
+            int current_token = runtime_state.token_num;
+
+            free(runtime_state.activation_vector.values);
+
+            //embedding part
+            runtime_state.activation_vector = access_row(&model_weights.embedding_matrix, token_ids[current_token]);
+
+
+
+
+
+
+
+
+
+
+
             //transformer processing
-            for(int transformer_num = 0; transformer_num < model_data.layers; transformer_num++){
-                //config variables
-                int current_token = runtime_state.token_num;
+            for(int transformer_num = 0; transformer_num < model_data.layers_num; transformer_num++){
+               // std::cout << "Token count: " << current_token <<  "transformer loop: " << transformer_num << "\n";
+                for(int j = 0; j < model_data.dim_num; j++){
+
+                    runtime_state.activation_vector_residual.values[j] =
+                    runtime_state.activation_vector.values[j];
+
+                }
 
 
 
@@ -290,8 +318,8 @@ int main(int argc, char* argv[]){
 
 
                 Vector attention_vector = {
-                    runtime_state.attention_vector.values,
-                    runtime_state.attention_vector.size
+                    runtime_state.attention_output_vector.values,
+                    runtime_state.attention_output_vector.size
                 };
 
 
@@ -306,7 +334,7 @@ int main(int argc, char* argv[]){
 
                 //push to kv cache
                 for(int i = 0; i < model_data.dim_num;i++){
-                    int index = current_token * model_data.dim_num + i
+                    int index = current_token * model_data.dim_num + i;
                     runtime_state.key_cache[transformer_num].values[index] = rope_key.values[i];
                     runtime_state.value_cache[transformer_num].values[index] = value_vector.values[i];
 
@@ -423,7 +451,10 @@ int main(int argc, char* argv[]){
                         float attention_scaler = runtime_state.attention_scores[token_pos];
                         cached_value = scale_vector(cached_value,attention_scaler);
 
-                        attention_output = add_vectors(attention_output,cached_value);
+
+
+                        for(int i = 0; i < head_size; i++)
+                            attention_output.values[i] += cached_value.values[i];
 
 
 
@@ -457,7 +488,12 @@ int main(int argc, char* argv[]){
 
 
                 // add residual
-                projected_attention = add_vectors(projected_attention,runtime_state.activation_vector_residual);
+                for(int j = 0; j < model_data.dim_num; j++){
+
+                    projected_attention.values[j] +=
+                    runtime_state.activation_vector_residual.values[j];
+
+                }
 
 
                 //save projected attention in ffn reisudal
@@ -484,14 +520,40 @@ int main(int argc, char* argv[]){
 
                 w1_vec = element_wise_mul(w1_vec,w3_vec);
 
-                Vector w2_vec = transform_vector(&model_weights.transformer_block[transformer_num].ff_net.weight_matrix[1],w2_vec);
+                Vector w2_vec = transform_vector(&model_weights.transformer_block[transformer_num].ff_net.weight_matrix[1],w1_vec);
 
 
 
+                // add ffn residual
+                for(int j = 0; j < model_data.dim_num; j++){
 
-                w2_vec = add_vectors(w2_vec,runtime_state.ffn_activation_residual);
+                    w2_vec.values[j] +=
+                    runtime_state.ffn_activation_residual.values[j];
+
+                }
 
                 runtime_state.activation_vector = w2_vec; // save the final output vec
+
+
+
+                free(query_vector.values);
+                free(key_vector.values);
+                free(value_vector.values);
+
+                free(rope_query.values);
+                free(rope_key.values);
+
+                free(query_head.values);
+                free(cached_key.values);
+                free(cached_value.values);
+                free(attention_output.values);
+
+                free(projected_attention.values);
+                free(w1_vec.values);
+                free(w3_vec.values);
+
+
+
 
 
 
@@ -518,7 +580,7 @@ int main(int argc, char* argv[]){
             //output classifer
             Vector logits_vec = transform_vector(
                 &model_weights.embedding_matrix,
-                runtime_State.activation_vector
+                runtime_state.activation_vector
             );
 
 
@@ -526,7 +588,7 @@ int main(int argc, char* argv[]){
             //aply softmax
             softmax_vector(logits_vec);
 
-
+            end = time();
 
             //simple greedy decoder for testing
             int next_token = 0;
@@ -537,11 +599,24 @@ int main(int argc, char* argv[]){
 
             }
 
-            std::cout << "next token: " << tokenizer.tokens[next_token];
-
+            free(logits_vec.values);
 
             //increment token num
 
+            if(current_token == token_count - 1){
+                if(next_token == 1 || next_token == 2 || model_data.context_size <= token_count) break;
+
+                token_ids[token_count] = next_token;
+                token_count++;
+                if(strcmp(tokenizer.tokens[next_token],"<0x0A>") == 0)
+                    std::cout << '\n';
+                else
+                    std::cout  << tokenizer.tokens[next_token];
+                std::cout << std::flush;
+
+
+
+            }
             runtime_state.token_num++;
 
 
@@ -550,7 +625,8 @@ int main(int argc, char* argv[]){
 
 
 
-        }
+
+
 
 
 
@@ -559,6 +635,6 @@ int main(int argc, char* argv[]){
 
 
     }
-
+    }
     return 0;
 }

@@ -1,5 +1,5 @@
 #ifndef LLM_H
-#define LL_H
+#define LLM_H
 #include <cmath>
 #include <cstring>
 #include "linear.h"
@@ -69,7 +69,7 @@ typedef struct{
     Vector activation_vector;
     Vector activation_vector_residual;
     Vector attention_output_vector;
-    Vector ffn_acvtivation_residual;
+    Vector ffn_activation_residual;
 
     Matrix key_cache[6];
     Matrix value_cache[6];
@@ -78,7 +78,7 @@ typedef struct{
     float* attention_scores;
 
 
-    void initialize_runtime(Model param* model_data){
+    void initialize_runtime(Model_specifications* model_data){
 
         token_num = 0;
         activation_vector = {(float*)malloc(sizeof(float)*model_data->dim_num),model_data->dim_num};
@@ -88,7 +88,7 @@ typedef struct{
             model_data->dim_num
 
         };
-        attention_output_vector = {(float*)calloc(model_data->dim_num,sizeof(float),model_data->dim_num};
+        attention_output_vector = {(float*)calloc(model_data->dim_num,sizeof(float)),model_data->dim_num};
 
         ffn_activation_residual = {(float*)malloc(model_data->dim_num * sizeof(float)), model_data->dim_num};
 
@@ -117,7 +117,7 @@ typedef struct{
 
 
 typedef struct{
-    char* file_name;
+    const char* file_name;
     int max_token_length;
     int vocab_size;
     float* scores;
