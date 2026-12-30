@@ -1,7 +1,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <string>
-#include <chrono>
+
 #include "linear.h"
 #include "llm.h"
 #include "machine_learning.h"
@@ -232,12 +232,17 @@ int main(int argc, char* argv[]){
 
 
         const char* prompt = "Once upon a time";
+
+
         int token_count;
         int* token_ids = tokenizer.tokenization(prompt,strlen(prompt),&token_count,model_data.context_size);
 
 
 
+        // clear terminal
+        std::cout << "\033[2J\033[3J\033[H" << std::flush;
 
+        std::cout << prompt << std::flush;
 
 
 
@@ -255,7 +260,7 @@ int main(int argc, char* argv[]){
 
         //loop through tokens
         for(int i = 0; i < token_count;i++){
-            auto start = std::chrono::steady_clock::now();
+
             int head_size = model_data.dim_num / model_data.query_heads_num;
             //config variables
             int current_token = runtime_state.token_num;
@@ -602,14 +607,7 @@ int main(int argc, char* argv[]){
             //increment token num
 
             if(current_token == token_count - 1){
-                auto end = std::chrono::steady_clock::now();
 
-                double elapsed =
-                std::chrono::duration<double>(end - start).count();
-
-                std::cerr << "\nTime: " << elapsed * 1000
-                << " ms | Tokens/s: " << 1.0 / elapsed
-                << "\n";
 
 
 
