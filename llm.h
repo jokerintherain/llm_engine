@@ -67,10 +67,10 @@ typedef struct{
     int token_num;
 
     Vector activation_vector;
-
+    Vector activation_vector_residual;
     Vector attention_output_vector;
+    Vector ffn_acvtivation_residual;
 
-    int cached_tokens;
     Matrix key_cache[6];
     Matrix value_cache[6];
 
@@ -83,10 +83,14 @@ typedef struct{
         token_num = 0;
         activation_vector = {(float*)malloc(sizeof(float)*model_data->dim_num),model_data->dim_num};
 
+        activation_vector_residual = {
+            (float*)malloc(model_data->dim_num * sizeof(float)),
+            model_data->dim_num
 
-        attention_vector = {(float*)calloc(model_data->dim_num,sizeof(float),model_data->dim_num};
+        };
+        attention_output_vector = {(float*)calloc(model_data->dim_num,sizeof(float),model_data->dim_num};
 
-        cached_tokens = 0;
+        ffn_activation_residual = {(float*)malloc(model_data->dim_num * sizeof(float)), model_data->dim_num};
 
         for(int i = 0; i < 6; i++){
             key_cache[i] = {(float*)malloc(sizeof(float)*model_data->dim_num*model_data->context_size),model_data->context_size,model_data->dim_num};
@@ -169,9 +173,9 @@ typedef struct{
         return token_id;
     }
 
-    int* tokenization(const char* prompt, int prompt_length, int* token_count){
+    int* tokenization(const char* prompt, int prompt_length, int* token_count, int context_size){
 
-        int* token_id = (int*)malloc(sizeof(int)*prompt_length);
+        int* token_id = (int*)malloc(sizeof(int)*context_size);
         char token_buff[2] = "";
         for(int i = 0; i < prompt_length;i++){
             token_buff[0] = prompt[i];
