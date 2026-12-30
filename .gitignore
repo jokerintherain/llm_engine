@@ -1,6 +1,6 @@
-main.o
-inference.o
-inference_debug.o
+main
+inference
+inference_debug
 *.o
 
 *.kate-swp
