@@ -249,7 +249,17 @@ int main(int argc, char* argv[]){
         std::cout << " ' the' has id of: " << tokenizer.vocab_look_up(" the") << "\n";
         std::cout << " 'ing' has id of: " << tokenizer.vocab_look_up("ing") << "\n";
 
-    }
+
+
+
+        int token_count;
+        int* token_ids = tokenizer.tokenization("hello, world!",13,&token_count);
+        std::cout << "Token count is: " << token_count << "\n";
+        for(int i = 0; i < token_count; i++)
+            std::cout << "token: " << tokenizer.tokens[token_ids[i]] << " id: " << token_ids[i] << "\n";
+
+
+        }
 
 
     return 0;

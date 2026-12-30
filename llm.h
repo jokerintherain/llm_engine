@@ -4,6 +4,13 @@
 #include <cstring>
 #include "linear.h"
 
+
+
+#define NEGATIVE_INF -1e20
+
+
+
+
 typedef struct{
     Matrix query_matrix;
     Matrix key_matrix;
@@ -125,7 +132,82 @@ typedef struct{
         return token_id;
     }
 
+    int* tokenization(const char* prompt, int prompt_length, int* token_count){
 
+        int* token_id = (int*)malloc(sizeof(int)*prompt_length);
+        char token_buff[2] = "";
+        for(int i = 0; i < prompt_length;i++){
+            token_buff[0] = prompt[i];
+            token_id[i] = vocab_look_up(token_buff);
+
+        }
+
+        int token_id_1;
+        int token_id_2;
+        int token_id_result;
+        std::string buff;
+
+
+        float highest_score = NEGATIVE_INF;
+        int highest_index;
+        int highest_token_id;
+        bool valid_merge;
+        *token_count = prompt_length;
+
+        do{
+            valid_merge = false;
+            highest_score = NEGATIVE_INF;
+            for(int i = 0; i < *token_count-1; i++){
+                token_id_1 = token_id[i];
+                token_id_2 = token_id[i + 1];
+                buff = std::string(tokens[token_id_1]) + std::string(tokens[token_id_2]);
+                token_id_result = vocab_look_up(buff.c_str());
+
+                //check for invalid merges
+                if(token_id_result == -1)
+                    continue;
+
+
+                if(scores[token_id_result] > highest_score){
+                    highest_score = scores[token_id_result];
+                    highest_index = i;
+                    highest_token_id = token_id_result;
+                    valid_merge = true;
+                }
+
+                std::cout << "Token id: " << token_id_result <<   "for merging token " << token_id[i] <<" and " << token_id[i+1] << " is: " << scores[token_id_result] << "\n";
+
+                std::cout << "resulting token: " << tokens[token_id_result] << "\n";
+
+
+
+            }
+
+            //shift proceeding elements to the left
+
+            //check for valid merge
+            if(valid_merge){
+
+
+
+                std::cout << "highrst score: " << highest_score << "and new token is: " << tokens[highest_token_id] << "\n";
+                token_id[highest_index] = highest_token_id;
+                for(int i = highest_index + 1; i < *token_count - 1;i++){
+                    token_id[i] = token_id[i + 1];
+
+                }
+                (*token_count)--;
+
+            }
+
+        }while(valid_merge);
+
+
+
+
+        return token_id;
+
+    }
 
 } Tokenizer;
 
